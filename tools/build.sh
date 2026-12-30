@@ -31,8 +31,10 @@ build/test-album dist/五月之约-场景名片.pdf build/media
 if [[ "$target" == test ]]; then
     clang++ "${native[@]}" "${shell[@]}" tests/Mac.mm -o build/test-mac
     build/test-mac "$PWD/build/media" "$PWD/build/review"
+fi
+if [[ "$target" == test || "$target" == all ]]; then
     clang++ "${native[@]}" tests/Footprint.mm -o build/footprint
-    build/footprint build/media pink pink clear express clear school clear stadium clear bunny bunny clear
+    build/footprint build/media --all > build/footprint.csv
 fi
 if [[ "$target" == mac || "$target" == all ]]; then
     # Use a fresh, isolated staging directory. Never overwrite an installed copy.

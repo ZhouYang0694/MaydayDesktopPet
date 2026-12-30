@@ -1,6 +1,6 @@
 // Run the same scene loads against each version. Distinguish decoded pixels
 // from process footprint. No app preferences, display or screen access needed.
-#import "Drawing.hpp"
+#import "../macos/Drawing.hpp"
 #include "../core/State.hpp"
 #include <mach/mach.h>
 #include <iostream>
@@ -40,13 +40,43 @@ int main(int argc, const char **argv) {
                       << mask / 1024. << "," << footprint() << "\n";
         };
         sample("start");
+        auto clear = [&]() {
+            live.clear();
+            for (auto &w : weak)
+                if (!w.expired()) return false;
+            weak.clear();
+            sample("clear");
+            return true;
+        };
+        auto open = [&](Pick choice) {
+            @autoreleasepool {
+                auto scene = std::make_unique<Scene>(library, choice);
+                auto c = cocoa::canvas(int(scene->aspect() * 380.), 380);
+                cocoa::paint(c.get(), *scene, CGRectMake(0, 0, int(scene->aspect() * 380.), 380));
+                live.push_back(std::move(scene));
+            }
+            sample(choice.card().key);
+        };
+        if (argc == 3 && std::string(argv[2]) == "--all") {
+            for (const auto &choice : album()) {
+                auto before = decodes;
+                open(choice);
+                auto first = decodes;
+                open(choice);
+                open(choice);
+                if (first == before || decodes != first) {
+                    std::cerr << "Expected one shared set of layers for " << choice.card().key << "\n";
+                    return 5;
+                }
+                if (!clear()) return 4;
+            }
+            std::cerr << "Layer sharing and release verified for " << album().size() << " scenes.\n";
+            return 0;
+        }
         for (int i = 2; i < argc; ++i) {
             std::string key = argv[i];
             if (key == "clear") {
-                live.clear();
-                for (auto &w : weak)
-                    if (!w.expired()) return 4;
-                sample("clear");
+                if (!clear()) return 4;
                 continue;
             }
             auto it =
@@ -54,13 +84,7 @@ int main(int argc, const char **argv) {
             if (it == album().end()) return 3;
             auto choice = *it;
             if (key == "pink") choice.members = 1;
-            @autoreleasepool {
-                auto scene = std::make_unique<Scene>(library, choice);
-                auto c = cocoa::canvas(int(scene->aspect() * 380.), 380);
-                cocoa::paint(c.get(), *scene, CGRectMake(0, 0, int(scene->aspect() * 380.), 380));
-                live.push_back(std::move(scene));
-            }
-            sample(key);
+            open(choice);
         }
     }
     return 0;
