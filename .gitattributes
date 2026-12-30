@@ -5,3 +5,4 @@
 *.webp binary
 *.csv -text whitespace=cr-at-eol
 *.sh text eol=lf
+*.manifest text eol=lf

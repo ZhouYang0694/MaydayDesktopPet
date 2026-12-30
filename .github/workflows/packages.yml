@@ -1,25 +1,15 @@
 name: Desktop installers
 on:
   workflow_dispatch:
-    inputs:
-      windows_asset:
-        description: "Optional release asset ID of a prebuilt Windows input (leave empty to build both platforms)"
-        type: string
-        default: ""
-      windows_digest:
-        description: "SHA-256 of the optional input archive"
-        type: string
-        default: ""
 permissions:
   contents: read
 jobs:
   build:
-    if: inputs.windows_asset == ''
     name: Artwork, motion and macOS
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Fetch the pinned cross-compiler
@@ -41,14 +31,14 @@ jobs:
         run: bash tools/build.sh all
       - name: Create and verify a universal disk image
         run: bash tools/dmg.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: macOS-universal
           path: dist/*.dmg
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-input
           path: |
@@ -61,36 +51,19 @@ jobs:
   windows:
     name: Windows installation and GDI+ checks
     needs: build
-    if: >-
-      !cancelled() && (needs.build.result == 'success' ||
-      (needs.build.result == 'skipped' && inputs.windows_asset != '' && inputs.windows_digest != ''))
     runs-on: windows-2025
     timeout-minutes: 18
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
-        if: needs.build.result == 'success'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-input
           path: build
-      - name: Check a prebuilt Windows input when the macOS build ran locally
-        if: needs.build.result == 'skipped'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ASSET: ${{ inputs.windows_asset }}
-          SHA256: ${{ inputs.windows_digest }}
+      - name: Check the transferred application and public media
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          if ($env:ASSET -notmatch '^[0-9]+$' -or $env:SHA256 -notmatch '^[a-fA-F0-9]{64}$') {
-            throw 'Expected a numeric asset ID and a SHA-256 digest'
-          }
-          $archive = Join-Path $env:RUNNER_TEMP 'windows-input.zip'
-          gh api "repos/$env:GITHUB_REPOSITORY/releases/assets/$env:ASSET" -H 'Accept: application/octet-stream' > $archive
-          if ($LASTEXITCODE -ne 0 -or (Get-FileHash $archive).Hash -ne $env:SHA256) { throw 'Download or hash failed' }
-          Expand-Archive -Path $archive -DestinationPath build
           python tests/Windows.py build/Mayday.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/Collection.py build/media
@@ -105,7 +78,7 @@ jobs:
       - name: Install, compare media, render all scenes, launch and uninstall
         shell: pwsh
         run: ./tests/Install.ps1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Windows-x64
           path: dist/*-Setup.exe

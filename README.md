@@ -51,7 +51,7 @@ bash tools/dmg.sh
 
 编译 Windows 版还需要 Zig 0.14.1。在 Mac 上运行 `ZIG=/path/to/zig bash tools/build.sh windows`。将生成的 `build/Mayday.exe` 和 `build/media/` 放在一起使用。在 Windows 上用 Inno Setup 6 编译 `windows/Setup.iss` 可得到安装程序。完整步骤见 [双平台构建与安装验证](.github/workflows/packages.yml)。
 
-维护者也可在 Mac 本地构建后，运行 `python3 tools/windows_input.py`，将生成的测试压缩包暂存到未发布的 Release 草稿。手动运行工作流时填入该资源的数字 ID 和 SHA-256，即可单独执行 Windows 安装测试。留空则从源码构建两端。测试压缩包只用于构建，发布前从草稿移除。
+在 GitHub 的 Actions 页面手动运行「Desktop installers」即可从同一份源码构建两端。Windows 任务从上一项构建接收程序与美术资源，并在独立的机器上安装到带中文和空格的路径。自动检查会比对安装内容，逐款渲染，启动应用并验证卸载。
 
 ### 项目结构
 
