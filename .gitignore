@@ -1,0 +1,14 @@
+# Local review material, original archives and temporary proof sheets
+/待审核/
+/build/
+/dist/
+/.cache/
+*.app/
+*.dSYM/
+*.log
+*.o
+*.obj
+*.pyc
+__pycache__/
+.DS_Store
+Thumbs.db

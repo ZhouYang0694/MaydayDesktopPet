@@ -1,0 +1,80 @@
+name: Desktop installers
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Artwork, motion and macOS
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned cross-compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            arm64) platform=aarch64-macos; digest=39f3dc5e79c22088ce878edc821dedb4ca5a1cd9f5ef915e9b3cc3053e8faefa ;;
+            x86_64) platform=x86_64-macos; digest=b0f8bdfb9035783db58dd6c19d7dea89892acc3814421853e5752fe4573e5f43 ;;
+            *) exit 1 ;;
+          esac
+          cd "$RUNNER_TEMP"
+          bundle="zig-${platform}-0.14.1"
+          curl --retry 4 --retry-all-errors --fail --location --output zig.tar.xz "https://ziglang.org/download/0.14.1/$bundle.tar.xz"
+          echo "$digest  zig.tar.xz" | shasum -a 256 --check
+          tar -xf zig.tar.xz
+          echo "ZIG=$RUNNER_TEMP/$bundle/zig" >> "$GITHUB_ENV"
+      - name: Check animation, sources, PDF and native binary formats
+        run: bash tools/build.sh all
+      - name: Create and verify a universal disk image
+        run: bash tools/dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macOS-universal
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-input
+          path: |
+            build/Mayday.exe
+            build/WindowsCheck.exe
+            build/media/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  windows:
+    name: Windows installation and GDI+ checks
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-input
+          path: build
+      - name: Package the per-user installer
+        shell: pwsh
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $compiler)) { throw 'Inno Setup 6 not found' }
+          & $compiler windows\Setup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install, compare media, render all scenes, launch and uninstall
+        shell: pwsh
+        run: ./tests/Install.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          path: dist/*-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

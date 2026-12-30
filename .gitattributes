@@ -1,0 +1,7 @@
+*.png binary
+*.icns binary
+*.ico binary
+*.jpg binary
+*.webp binary
+*.csv -text whitespace=cr-at-eol
+*.sh text eol=lf
